@@ -26,6 +26,36 @@ export default function Home() {
     initialData: [],
   });
 
+  // Helper functions for visual serving size guides
+  const getPortionContext = (food: FoodItem) => {
+    if (food.calories >= 900) return "💣 Bomb";
+    if (food.calories >= 700) return "🔥 High";
+    if (food.calories >= 500) return "⚡ Med";
+    return "📊 Low";
+  };
+
+  const getEatingTimeEstimate = (food: FoodItem) => {
+    // Estimate based on food type and calories
+    if (food.category === "beverage") return 3;
+    if (food.category === "dessert") return food.calories > 800 ? 8 : 5;
+    if (food.category === "fast-food") return food.calories > 700 ? 6 : 4;
+    return Math.max(2, Math.round(food.calories / 200));
+  };
+
+  const getServingSizeContext = (food: FoodItem) => {
+    const contexts: Record<string, string> = {
+      "bigmac": "Size of your palm",
+      "frappuccino": "Large coffee cup",
+      "burrito": "Size of a paperback book", 
+      "bagel": "Size of a hockey puck",
+      "cheesecake": "Size of a deck of cards",
+      "muffin": "Size of a tennis ball",
+      "icecream_pint": "Size of a softball",
+      "popcorn": "Size of a mixing bowl"
+    };
+    return contexts[food.id] || "Standard serving";
+  };
+
   const calculateResults = () => {
     const exerciseType = exerciseTypes.find(et => et.id === selectedExerciseType);
     if (!exerciseType) return;
@@ -71,7 +101,7 @@ export default function Home() {
   const handleFoodSelect = (food: FoodItem) => {
     if (selectedFoods.length < 3 && !selectedFoods.find(f => f.id === food.id)) {
       setSelectedFoods([...selectedFoods, food]);
-      setTimeEstimates(prev => ({ ...prev, [food.id]: 2 }));
+      setTimeEstimates(prev => ({ ...prev, [food.id]: getEatingTimeEstimate(food) }));
     }
   };
 
@@ -217,14 +247,38 @@ export default function Home() {
                     data-testid={`food-item-${food.id}`}
                   >
                     <CardContent className="p-4">
-                      <img 
-                        src={food.imageUrl} 
-                        alt={food.name} 
-                        className="w-full h-32 object-cover rounded-md mb-3" 
-                      />
+                      <div className="relative">
+                        <img 
+                          src={food.imageUrl} 
+                          alt={food.name} 
+                          className="w-full h-32 object-cover rounded-md mb-3" 
+                        />
+                        {/* Serving Size Visual Indicator */}
+                        <div className="absolute top-2 right-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
+                          {food.servingSize}
+                        </div>
+                        {/* Calorie Density Indicator */}
+                        <div className={`absolute bottom-2 left-2 text-white text-xs px-2 py-1 rounded ${
+                          food.calories >= 900 ? 'bg-red-600/90' :
+                          food.calories >= 700 ? 'bg-orange-500/90' : 
+                          food.calories >= 500 ? 'bg-yellow-500/90' : 'bg-green-500/90'
+                        }`}>
+                          {food.calories} cal
+                        </div>
+                      </div>
                       <h4 className="font-semibold text-sm">{food.name}</h4>
-                      <p className="text-xs text-muted-foreground">{food.calories} cal per serving</p>
-                      <div className="mt-2 text-xs text-accent">1 serving = {food.servingSize}</div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
+                        <span>{getPortionContext(food)}</span>
+                        <span className="bg-primary/10 px-2 py-1 rounded">
+                          ~{getEatingTimeEstimate(food)} min
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <span>📏</span>
+                          <span>{getServingSizeContext(food)}</span>
+                        </div>
+                      </div>
                     </CardContent>
                   </Card>
                 ))}
