@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Clock, Share, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { FoodItem, SelectedFood, CalculationResult, ExerciseType } from "@shared/schema";
+import { api } from "@/lib/api";
 
 export default function Home() {
   const [currentStep, setCurrentStep] = useState(1);
@@ -19,23 +20,24 @@ export default function Home() {
 
   const { data: foods = [], isLoading } = useQuery<FoodItem[]>({
     queryKey: ["/api/foods"],
-    initialData: [],
+    queryFn: async () => api.get("/api/foods"),
   });
 
   const { data: exerciseTypes = [] } = useQuery<ExerciseType[]>({
     queryKey: ["/api/exercise-types"],
-    initialData: [],
+    queryFn: async () => api.get("/api/exercise-types"),
   });
 
   // Progress tracking queries
   const { data: recentSessions = [], refetch: refetchSessions } = useQuery({
     queryKey: ["/api/sessions"],
-    initialData: [],
+    queryFn: async () => api.get("/api/sessions"),
     enabled: showProgress,
   });
 
   const { data: sessionStats } = useQuery({
     queryKey: ["/api/sessions/stats"],
+    queryFn: async () => api.get("/api/sessions/stats"),
     initialData: { totalSessions: 0, totalCaloriesCalculated: 0, averageRatio: 0 },
     enabled: showProgress,
   });

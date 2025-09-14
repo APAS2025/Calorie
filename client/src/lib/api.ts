@@ -1,0 +1,11 @@
+class Api {
+  async get<T>(url: string): Promise<T> {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch ${url}: ${response.statusText}`);
+    }
+    return response.json() as Promise<T>;
+  }
+}
+
+export const api = new Api();

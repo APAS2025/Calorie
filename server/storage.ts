@@ -1,5 +1,4 @@
 import { type FoodItem, type ExerciseType, type CalculationSession, type InsertCalculationSession, type SessionFood, type InsertSessionFood, calculationSessions, sessionFoods } from "@shared/schema";
-import { db } from "./db";
 import { eq, desc, sql } from "drizzle-orm";
 
 export interface IStorage {

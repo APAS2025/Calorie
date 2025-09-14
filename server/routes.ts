@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { IStorage } from "./storage";
 import { insertCalculationSessionSchema, insertSessionFoodSchema } from "@shared/schema";
 
 // Create derived schemas that omit server-generated fields
@@ -14,7 +14,7 @@ const clientFoodSchema = insertSessionFoodSchema.omit({
   sessionId: true 
 });
 
-export async function registerRoutes(app: Express): Promise<Server> {
+export async function registerRoutes(app: Express, storage: IStorage): Promise<Server> {
   // Get all available foods
   app.get("/api/foods", async (req, res) => {
     try {
