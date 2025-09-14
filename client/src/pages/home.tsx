@@ -16,6 +16,7 @@ export default function Home() {
 
   const { data: foods = [], isLoading } = useQuery<FoodItem[]>({
     queryKey: ["/api/foods"],
+    initialData: [],
   });
 
   const calculateResults = () => {
@@ -108,16 +109,6 @@ export default function Home() {
 
   const progressPercentage = (currentStep / 3) * 100;
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <Clock className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
-          <p className="text-muted-foreground">Loading food database...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-background">
