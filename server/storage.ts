@@ -1,10 +1,18 @@
-import { type FoodItem, type ExerciseType } from "@shared/schema";
+import { type FoodItem, type ExerciseType, type CalculationSession, type InsertCalculationSession, type SessionFood, type InsertSessionFood, calculationSessions, sessionFoods } from "@shared/schema";
+import { db } from "./db";
+import { eq, desc, sql } from "drizzle-orm";
 
 export interface IStorage {
   getFoods(): Promise<FoodItem[]>;
   getFoodById(id: string): Promise<FoodItem | undefined>;
   getExerciseTypes(): Promise<ExerciseType[]>;
   getExerciseTypeById(id: string): Promise<ExerciseType | undefined>;
+  
+  // Progress tracking operations
+  saveCalculationSession(session: InsertCalculationSession, foods: InsertSessionFood[]): Promise<CalculationSession>;
+  getRecentSessions(limit?: number): Promise<CalculationSession[]>;
+  getSessionById(id: number): Promise<(CalculationSession & { foods: SessionFood[] }) | undefined>;
+  getSessionStats(): Promise<{ totalSessions: number; totalCaloriesCalculated: number; averageRatio: number; }>;
 }
 
 export class MemStorage implements IStorage {
@@ -139,4 +147,80 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Enhanced storage with real database operations for progress tracking
+export class ExtendedMemStorage extends MemStorage {
+  async saveCalculationSession(session: InsertCalculationSession, foods: InsertSessionFood[]): Promise<CalculationSession> {
+    try {
+      // Insert the calculation session
+      const [savedSession] = await db
+        .insert(calculationSessions)
+        .values(session)
+        .returning();
+
+      // Insert all the foods for this session
+      const foodsWithSessionId = foods.map(food => ({
+        ...food,
+        sessionId: savedSession.id,
+      }));
+      
+      await db.insert(sessionFoods).values(foodsWithSessionId);
+
+      return savedSession;
+    } catch (error) {
+      console.error('Error saving calculation session:', error);
+      throw new Error('Failed to save calculation session');
+    }
+  }
+
+  async getRecentSessions(limit: number = 10): Promise<CalculationSession[]> {
+    try {
+      const sessions = await db
+        .select()
+        .from(calculationSessions)
+        .orderBy(desc(calculationSessions.createdAt))
+        .limit(limit);
+      return sessions;
+    } catch (error) {
+      console.error('Error fetching recent sessions:', error);
+      throw new Error('Failed to fetch recent sessions');
+    }
+  }
+
+  async getSessionById(id: number): Promise<(CalculationSession & { foods: SessionFood[] }) | undefined> {
+    try {
+      const session = await db.query.calculationSessions.findFirst({
+        where: eq(calculationSessions.id, id),
+        with: {
+          foods: true,
+        },
+      });
+      return session;
+    } catch (error) {
+      console.error('Error fetching session by ID:', error);
+      throw new Error('Failed to fetch session');
+    }
+  }
+
+  async getSessionStats(): Promise<{ totalSessions: number; totalCaloriesCalculated: number; averageRatio: number; }> {
+    try {
+      const [stats] = await db
+        .select({
+          totalSessions: sql<number>`COUNT(*)`,
+          totalCaloriesCalculated: sql<number>`SUM(${calculationSessions.totalCalories})`,
+          averageRatio: sql<number>`AVG(${calculationSessions.averageRatio})`,
+        })
+        .from(calculationSessions);
+
+      return {
+        totalSessions: stats.totalSessions || 0,
+        totalCaloriesCalculated: stats.totalCaloriesCalculated || 0,
+        averageRatio: Number(stats.averageRatio) || 0,
+      };
+    } catch (error) {
+      console.error('Error fetching session stats:', error);
+      throw new Error('Failed to fetch session statistics');
+    }
+  }
+}
+
+export const storage = new ExtendedMemStorage();

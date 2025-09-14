@@ -14,6 +14,7 @@ export default function Home() {
   const [selectedExerciseType, setSelectedExerciseType] = useState<string>("walking");
   const [bodyWeight, setBodyWeight] = useState<number>(170); // Default to 170 lbs
   const [results, setResults] = useState<CalculationResult[]>([]);
+  const [showProgress, setShowProgress] = useState(false);
   const { toast } = useToast();
 
   const { data: foods = [], isLoading } = useQuery<FoodItem[]>({
@@ -24,6 +25,19 @@ export default function Home() {
   const { data: exerciseTypes = [] } = useQuery<ExerciseType[]>({
     queryKey: ["/api/exercise-types"],
     initialData: [],
+  });
+
+  // Progress tracking queries
+  const { data: recentSessions = [], refetch: refetchSessions } = useQuery({
+    queryKey: ["/api/sessions"],
+    initialData: [],
+    enabled: showProgress,
+  });
+
+  const { data: sessionStats } = useQuery({
+    queryKey: ["/api/sessions/stats"],
+    initialData: { totalSessions: 0, totalCaloriesCalculated: 0, averageRatio: 0 },
+    enabled: showProgress,
   });
 
   // Helper functions for visual serving size guides
@@ -123,6 +137,62 @@ export default function Home() {
     setSelectedFoods([]);
     setTimeEstimates({});
     setResults([]);
+  };
+
+  const saveSession = async () => {
+    try {
+      const totalEatTime = results.reduce((sum, result) => sum + result.eatTimeMinutes, 0);
+      const totalBurnTime = results.reduce((sum, result) => sum + result.burnTimeMinutes, 0);
+      const totalCalories = results.reduce((sum, result) => sum + result.food.calories, 0);
+      const averageRatio = totalBurnTime / totalEatTime;
+
+      const sessionData = {
+        bodyWeight,
+        exerciseType: selectedExerciseType,
+        totalEatTime,
+        totalBurnTime,
+        totalCalories,
+        averageRatio: averageRatio.toString(), // Convert to string for decimal field
+      };
+
+      const foodsData = results.map(result => ({
+        foodId: result.food.id,
+        foodName: result.food.name,
+        calories: result.food.calories,
+        eatTimeMinutes: result.eatTimeMinutes,
+        burnTimeMinutes: result.burnTimeMinutes,
+        ratio: result.ratio.toString(), // Convert to string for decimal field
+      }));
+
+      const response = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          session: sessionData,
+          foods: foodsData,
+        }),
+      });
+
+      if (response.ok) {
+        toast({
+          title: "Session saved!",
+          description: "Your calculation has been saved to track your progress over time",
+        });
+        // Refetch sessions to update progress view
+        refetchSessions();
+      } else {
+        throw new Error('Failed to save session');
+      }
+    } catch (error) {
+      console.error('Error saving session:', error);
+      toast({
+        title: "Save failed",
+        description: "Unable to save your session. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const shareResults = async () => {
@@ -578,11 +648,99 @@ export default function Home() {
                   <RotateCcw className="mr-2" size={16} />
                   Try Again
                 </Button>
+                <Button variant="outline" onClick={saveSession} data-testid="save-btn">
+                  💾 Save Progress
+                </Button>
+                <Button variant="ghost" onClick={() => setShowProgress(!showProgress)} data-testid="view-progress-btn">
+                  📊 View Progress
+                </Button>
                 <Button onClick={shareResults} data-testid="share-btn">
                   <Share className="mr-2" size={16} />
                   Share Results
                 </Button>
               </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Progress Tracking Section */}
+      {showProgress && (
+        <section className="py-12 bg-muted/30">
+          <div className="container mx-auto px-4">
+            <div className="max-w-6xl mx-auto">
+              <div className="text-center mb-8">
+                <h3 className="text-3xl font-bold mb-4">Your Progress</h3>
+                <p className="text-muted-foreground text-lg">Track your eat vs burn calculations over time</p>
+              </div>
+
+              {/* Progress Stats */}
+              <div className="grid md:grid-cols-3 gap-6 mb-8">
+                <Card>
+                  <CardContent className="p-6 text-center">
+                    <div className="text-3xl font-bold text-primary">{sessionStats.totalSessions}</div>
+                    <div className="text-sm text-muted-foreground">Total Sessions</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6 text-center">
+                    <div className="text-3xl font-bold text-primary">{sessionStats.totalCaloriesCalculated.toLocaleString()}</div>
+                    <div className="text-sm text-muted-foreground">Calories Calculated</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-6 text-center">
+                    <div className="text-3xl font-bold text-primary">{Math.round(sessionStats.averageRatio)}x</div>
+                    <div className="text-sm text-muted-foreground">Avg Burn:Eat Ratio</div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Recent Sessions */}
+              <Card>
+                <CardContent className="p-6">
+                  <h4 className="text-xl font-semibold mb-4">Recent Sessions</h4>
+                  {recentSessions.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p>No saved sessions yet. Complete a calculation and save it to start tracking your progress!</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {recentSessions.map((session: any) => (
+                        <Card key={session.id} className="border border-border">
+                          <CardContent className="p-4">
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <div className="flex items-center gap-2 mb-2">
+                                  <span className="font-semibold">Session #{session.id}</span>
+                                  <span className="text-xs bg-primary/10 px-2 py-1 rounded">
+                                    {session.exerciseType}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {session.bodyWeight} lbs
+                                  </span>
+                                </div>
+                                <div className="text-sm text-muted-foreground">
+                                  {new Date(session.createdAt).toLocaleDateString()} • 
+                                  {session.totalCalories} calories • 
+                                  {session.totalEatTime} min to eat • 
+                                  {Math.floor(session.totalBurnTime / 60)}h {session.totalBurnTime % 60}m to burn
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="text-lg font-bold text-primary">
+                                  {Math.round(session.averageRatio)}x
+                                </div>
+                                <div className="text-xs text-muted-foreground">ratio</div>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </div>
           </div>
         </section>
