@@ -12,6 +12,7 @@ export default function Home() {
   const [selectedFoods, setSelectedFoods] = useState<FoodItem[]>([]);
   const [timeEstimates, setTimeEstimates] = useState<Record<string, number>>({});
   const [selectedExerciseType, setSelectedExerciseType] = useState<string>("walking");
+  const [bodyWeight, setBodyWeight] = useState<number>(170); // Default to 170 lbs
   const [results, setResults] = useState<CalculationResult[]>([]);
   const { toast } = useToast();
 
@@ -29,9 +30,23 @@ export default function Home() {
     const exerciseType = exerciseTypes.find(et => et.id === selectedExerciseType);
     if (!exerciseType) return;
     
+    // Scale calories per minute based on body weight (base is 170 lbs)
+    const weightFactor = bodyWeight / 170;
+    const personalizedCaloriesPerMinute = exerciseType.caloriesPerMinute * weightFactor;
+    
+    // Safety check for invalid calculations
+    if (personalizedCaloriesPerMinute <= 0) {
+      toast({
+        title: "Invalid body weight",
+        description: "Please enter a valid body weight between 50-500 lbs.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     const calculatedResults = selectedFoods.map(food => {
       const eatTime = timeEstimates[food.id] || 2;
-      const burnTimeMinutes = Math.round(food.calories / exerciseType.caloriesPerMinute);
+      const burnTimeMinutes = Math.round(food.calories / personalizedCaloriesPerMinute);
       const burnTimeHours = Math.floor(burnTimeMinutes / 60);
       const burnTimeRemainingMinutes = burnTimeMinutes % 60;
       const steps = exerciseType.stepsPerMinute ? Math.round(burnTimeMinutes * exerciseType.stepsPerMinute) : undefined;
@@ -272,31 +287,66 @@ export default function Home() {
                 <p className="text-muted-foreground text-lg">Choose your exercise type and estimate eating times</p>
               </div>
 
-              {/* Exercise Type Selection */}
-              <Card className="mb-8">
-                <CardContent className="p-6">
-                  <h4 className="text-lg font-semibold mb-4">Choose Your Exercise Type</h4>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                    {exerciseTypes.map((exercise) => (
-                      <Card 
-                        key={exercise.id}
-                        className={`cursor-pointer hover:border-primary transition-all duration-200 ${
-                          selectedExerciseType === exercise.id ? 'border-primary bg-primary/5' : ''
-                        }`}
-                        onClick={() => setSelectedExerciseType(exercise.id)}
-                        data-testid={`exercise-type-${exercise.id}`}
-                      >
-                        <CardContent className="p-4 text-center">
-                          <div className="text-2xl mb-2">{exercise.icon}</div>
-                          <h5 className="font-semibold text-sm">{exercise.name}</h5>
-                          <p className="text-xs text-muted-foreground mt-1">{exercise.description}</p>
-                          <p className="text-xs text-primary mt-1">{exercise.caloriesPerMinute} cal/min</p>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+              {/* Body Weight & Exercise Type Selection */}
+              <div className="grid md:grid-cols-2 gap-6 mb-8">
+                {/* Body Weight Input */}
+                <Card>
+                  <CardContent className="p-6">
+                    <h4 className="text-lg font-semibold mb-4">Your Body Weight</h4>
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium mb-2">Weight (lbs):</label>
+                        <Input
+                          type="number"
+                          min="50"
+                          max="500"
+                          value={bodyWeight}
+                          onChange={(e) => {
+                            const w = Number(e.target.value);
+                            const clamped = Math.min(500, Math.max(50, isNaN(w) ? 170 : w));
+                            setBodyWeight(clamped);
+                          }}
+                          className="w-full"
+                          data-testid="body-weight-input"
+                        />
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        <p>💡 Heavier people burn more calories per minute of exercise</p>
+                        <p>• 130 lbs: burns ~25% fewer calories</p>
+                        <p>• 170 lbs: baseline (reference point)</p>
+                        <p>• 200 lbs: burns ~18% more calories</p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Exercise Type Selection */}
+                <Card>
+                  <CardContent className="p-6">
+                    <h4 className="text-lg font-semibold mb-4">Choose Your Exercise Type</h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      {exerciseTypes.map((exercise) => (
+                        <Card 
+                          key={exercise.id}
+                          className={`cursor-pointer hover:border-primary transition-all duration-200 ${
+                            selectedExerciseType === exercise.id ? 'border-primary bg-primary/5' : ''
+                          }`}
+                          onClick={() => setSelectedExerciseType(exercise.id)}
+                          data-testid={`exercise-type-${exercise.id}`}
+                        >
+                          <CardContent className="p-3 text-center">
+                            <div className="text-xl mb-1">{exercise.icon}</div>
+                            <h5 className="font-semibold text-xs">{exercise.name}</h5>
+                            <p className="text-xs text-muted-foreground mt-1">{exercise.description}</p>
+                            <p className="text-xs text-primary mt-1">{exercise.caloriesPerMinute} cal/min*</p>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-3">*Rates shown for 170 lb person. Your rates will be adjusted for your weight.</p>
+                  </CardContent>
+                </Card>
+              </div>
 
               <div className="space-y-6">
                 {selectedFoods.map((food) => (
