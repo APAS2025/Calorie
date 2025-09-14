@@ -145,6 +145,23 @@ export class MemStorage implements IStorage {
   async getExerciseTypeById(id: string): Promise<ExerciseType | undefined> {
     return this.exerciseTypes.find(exercise => exercise.id === id);
   }
+
+  // Stub implementations for progress tracking (not used in base MemStorage)
+  async saveCalculationSession(session: InsertCalculationSession, foods: InsertSessionFood[]): Promise<CalculationSession> {
+    throw new Error("Progress tracking not implemented in base MemStorage");
+  }
+
+  async getRecentSessions(limit: number = 10): Promise<CalculationSession[]> {
+    return [];
+  }
+
+  async getSessionById(id: number): Promise<(CalculationSession & { foods: SessionFood[] }) | undefined> {
+    return undefined;
+  }
+
+  async getSessionStats(): Promise<{ totalSessions: number; totalCaloriesCalculated: number; averageRatio: number; }> {
+    return { totalSessions: 0, totalCaloriesCalculated: 0, averageRatio: 0 };
+  }
 }
 
 // Enhanced storage with real database operations for progress tracking
