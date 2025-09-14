@@ -1,11 +1,60 @@
-import { type FoodItem } from "@shared/schema";
+import { type FoodItem, type ExerciseType } from "@shared/schema";
 
 export interface IStorage {
   getFoods(): Promise<FoodItem[]>;
   getFoodById(id: string): Promise<FoodItem | undefined>;
+  getExerciseTypes(): Promise<ExerciseType[]>;
+  getExerciseTypeById(id: string): Promise<ExerciseType | undefined>;
 }
 
 export class MemStorage implements IStorage {
+  private exerciseTypes: ExerciseType[] = [
+    {
+      id: "walking",
+      name: "Walking",
+      icon: "🚶",
+      caloriesPerMinute: 4.0, // 170lb person, moderate pace
+      stepsPerMinute: 110,
+      description: "Moderate pace (3.5 mph)"
+    },
+    {
+      id: "running",
+      name: "Running",
+      icon: "🏃",
+      caloriesPerMinute: 12.0, // 170lb person, 6 mph
+      stepsPerMinute: 160,
+      description: "Moderate pace (6 mph)"
+    },
+    {
+      id: "cycling",
+      name: "Cycling",
+      icon: "🚴",
+      caloriesPerMinute: 8.0, // 170lb person, 12-14 mph
+      description: "Moderate pace (12-14 mph)"
+    },
+    {
+      id: "swimming",
+      name: "Swimming",
+      icon: "🏊",
+      caloriesPerMinute: 10.0, // 170lb person, moderate pace
+      description: "Moderate pace freestyle"
+    },
+    {
+      id: "dancing",
+      name: "Dancing",
+      icon: "💃",
+      caloriesPerMinute: 6.0, // 170lb person, moderate intensity
+      description: "Moderate intensity"
+    },
+    {
+      id: "strength_training",
+      name: "Strength Training",
+      icon: "🏋️",
+      caloriesPerMinute: 5.0, // 170lb person, general weight lifting
+      description: "General weight lifting"
+    }
+  ];
+
   private foods: FoodItem[] = [
     {
       id: "bigmac",
@@ -79,6 +128,14 @@ export class MemStorage implements IStorage {
 
   async getFoodById(id: string): Promise<FoodItem | undefined> {
     return this.foods.find(food => food.id === id);
+  }
+
+  async getExerciseTypes(): Promise<ExerciseType[]> {
+    return [...this.exerciseTypes];
+  }
+
+  async getExerciseTypeById(id: string): Promise<ExerciseType | undefined> {
+    return this.exerciseTypes.find(exercise => exercise.id === id);
   }
 }
 

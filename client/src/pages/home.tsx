@@ -5,12 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle, Clock, Share, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { FoodItem, SelectedFood, CalculationResult } from "@shared/schema";
+import type { FoodItem, SelectedFood, CalculationResult, ExerciseType } from "@shared/schema";
 
 export default function Home() {
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedFoods, setSelectedFoods] = useState<FoodItem[]>([]);
   const [timeEstimates, setTimeEstimates] = useState<Record<string, number>>({});
+  const [selectedExerciseType, setSelectedExerciseType] = useState<string>("walking");
   const [results, setResults] = useState<CalculationResult[]>([]);
   const { toast } = useToast();
 
@@ -19,20 +20,26 @@ export default function Home() {
     initialData: [],
   });
 
+  const { data: exerciseTypes = [] } = useQuery<ExerciseType[]>({
+    queryKey: ["/api/exercise-types"],
+    initialData: [],
+  });
+
   const calculateResults = () => {
-    const caloriesPerMinute = 4; // Average for 170lb person walking
-    const stepsPerMinute = 110; // Moderate pace
+    const exerciseType = exerciseTypes.find(et => et.id === selectedExerciseType);
+    if (!exerciseType) return;
     
     const calculatedResults = selectedFoods.map(food => {
       const eatTime = timeEstimates[food.id] || 2;
-      const burnTimeMinutes = Math.round(food.calories / caloriesPerMinute);
+      const burnTimeMinutes = Math.round(food.calories / exerciseType.caloriesPerMinute);
       const burnTimeHours = Math.floor(burnTimeMinutes / 60);
       const burnTimeRemainingMinutes = burnTimeMinutes % 60;
-      const steps = Math.round(burnTimeMinutes * stepsPerMinute);
+      const steps = exerciseType.stepsPerMinute ? Math.round(burnTimeMinutes * exerciseType.stepsPerMinute) : undefined;
       const ratio = Math.round(burnTimeMinutes / eatTime);
 
       return {
         food,
+        exerciseType,
         eatTimeMinutes: eatTime,
         burnTimeMinutes,
         burnTimeHours,
@@ -77,8 +84,9 @@ export default function Home() {
     const totalEatTime = results.reduce((sum, result) => sum + result.eatTimeMinutes, 0);
     const totalBurnTime = results.reduce((sum, result) => sum + result.burnTimeMinutes, 0);
     const ratio = Math.round(totalBurnTime / totalEatTime);
+    const exerciseName = results[0]?.exerciseType.name.toLowerCase() || 'walking';
     
-    const shareText = `I just learned it takes ${totalEatTime} minutes to eat what requires ${totalBurnTime} minutes of walking to burn off - that's ${ratio}x longer! 🤯 Check out this eye-opening calorie reality check.`;
+    const shareText = `I just learned it takes ${totalEatTime} minutes to eat what requires ${totalBurnTime} minutes of ${exerciseName} to burn off - that's ${ratio}x longer! 🤯 Check out this eye-opening calorie reality check.`;
     
     if (navigator.share) {
       try {
@@ -254,15 +262,41 @@ export default function Home() {
         </section>
       )}
 
-      {/* Step 2: Time Estimates */}
+      {/* Step 2: Time Estimates & Exercise Selection */}
       {currentStep === 2 && (
         <section className="py-12">
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <div className="text-center mb-8">
-                <h3 className="text-3xl font-bold mb-4">Step 2: Estimate Eating Time</h3>
-                <p className="text-muted-foreground text-lg">How long will it take you to eat each serving?</p>
+                <h3 className="text-3xl font-bold mb-4">Step 2: Set Your Parameters</h3>
+                <p className="text-muted-foreground text-lg">Choose your exercise type and estimate eating times</p>
               </div>
+
+              {/* Exercise Type Selection */}
+              <Card className="mb-8">
+                <CardContent className="p-6">
+                  <h4 className="text-lg font-semibold mb-4">Choose Your Exercise Type</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {exerciseTypes.map((exercise) => (
+                      <Card 
+                        key={exercise.id}
+                        className={`cursor-pointer hover:border-primary transition-all duration-200 ${
+                          selectedExerciseType === exercise.id ? 'border-primary bg-primary/5' : ''
+                        }`}
+                        onClick={() => setSelectedExerciseType(exercise.id)}
+                        data-testid={`exercise-type-${exercise.id}`}
+                      >
+                        <CardContent className="p-4 text-center">
+                          <div className="text-2xl mb-2">{exercise.icon}</div>
+                          <h5 className="font-semibold text-sm">{exercise.name}</h5>
+                          <p className="text-xs text-muted-foreground mt-1">{exercise.description}</p>
+                          <p className="text-xs text-primary mt-1">{exercise.caloriesPerMinute} cal/min</p>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
 
               <div className="space-y-6">
                 {selectedFoods.map((food) => (
@@ -345,8 +379,10 @@ export default function Home() {
                             {result.burnTimeHours > 0 ? `${result.burnTimeHours}h ` : ''}
                             {result.burnTimeRemainingMinutes}m
                           </div>
-                          <div className="text-xs opacity-90">to burn walking</div>
-                          <div className="text-xs opacity-75 mt-1">{result.steps.toLocaleString()} steps</div>
+                          <div className="text-xs opacity-90">to burn {result.exerciseType.name.toLowerCase()}</div>
+                          {result.steps && (
+                            <div className="text-xs opacity-75 mt-1">{result.steps.toLocaleString()} steps</div>
+                          )}
                         </div>
                         
                         <div className="text-center">
